@@ -1,0 +1,14 @@
+# Local dev / test dependencies. No PostgreSQL drivers needed — tests use SQLite.
+# Production Docker image uses requirements.txt (asyncpg + psycopg2-binary).
+fastapi>=0.115.0
+sqlalchemy[asyncio]>=2.0.36
+aiosqlite>=0.20.0
+celery>=5.4.0
+redis>=5.0.6
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.1
+httpx>=0.27.0
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
+pytest-mock>=3.14.0

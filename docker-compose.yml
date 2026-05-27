@@ -1,0 +1,84 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: anyteam
+      POSTGRES_USER: anyteam
+      POSTGRES_PASSWORD: anyteam
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anyteam -d anyteam"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://anyteam:anyteam@postgres:5432/anyteam
+      SYNC_DATABASE_URL: postgresql+psycopg2://anyteam:anyteam@postgres:5432/anyteam
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    restart: on-failure
+
+  worker:
+    build: ./backend
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=4 -Q default
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://anyteam:anyteam@postgres:5432/anyteam
+      SYNC_DATABASE_URL: postgresql+psycopg2://anyteam:anyteam@postgres:5432/anyteam
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    restart: on-failure
+
+  beat:
+    build: ./backend
+    command: celery -A app.workers.celery_app beat --loglevel=info --scheduler celery.beat:PersistentScheduler
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://anyteam:anyteam@postgres:5432/anyteam
+      SYNC_DATABASE_URL: postgresql+psycopg2://anyteam:anyteam@postgres:5432/anyteam
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    restart: on-failure
+
+volumes:
+  pg_data:
